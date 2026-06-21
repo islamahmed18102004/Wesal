@@ -225,10 +225,9 @@ class ApiService {
       }
 
       const typeMap = {
-        'VisitDelay': '0',
-        'AlimonyIssue': '1',
-        'DataModification': '2',
-        'Other': '3',
+        'AlimonyIssue': '0',
+        'VisitDelay': '1',
+        'harassment': '2',
       };
       final mappedType = type != null ? (typeMap[type] ?? type) : null;
 
@@ -745,7 +744,7 @@ class ApiService {
     }
   }
 
-  /// PATCH /api/visitations/{visitationId}
+  /// PATCH /api/visit-sessions/{visitationId}?visitationId={visitationId}
   static Future<Map<String, dynamic>> setCompanionForVisitation(
     String visitationId,
     String companionNationalId,
@@ -753,12 +752,16 @@ class ApiService {
     try {
       final headers = await _getHeaders();
       final response = await http.patch(
-        Uri.parse('$baseUrl/visitations/$visitationId'),
+        Uri.parse(
+          '$baseUrl/visit-sessions/$visitationId?visitationId=$visitationId',
+        ),
         headers: headers,
         body: jsonEncode({'companionNationalId': companionNationalId}),
       );
 
-      if (response.statusCode == 204) {
+      if (response.statusCode == 200 ||
+          response.statusCode == 201 ||
+          response.statusCode == 204) {
         return {'success': true};
       } else {
         String errMsg = 'فشل تعيين المرافق: ${response.statusCode}';
@@ -1032,7 +1035,7 @@ class ApiService {
     try {
       final headers = await _getHeaders();
       final response = await http.get(
-        Uri.parse('$baseUrl/court-cases/$courtCaseId/alimony-schedule'),
+        Uri.parse('$baseUrl/court-cases/$courtCaseId/alimonySchedule-schedule'),
         headers: headers,
       );
 
@@ -1064,14 +1067,16 @@ class ApiService {
   }) async {
     try {
       final headers = await _getHeaders();
-      final uri = Uri.parse(
-        '$baseUrl/alimony-schedules/$alimonyScheduleId/alimony-dues',
-      ).replace(
-        queryParameters: {
-          'PageNumber': pageNumber.toString(),
-          'PageSize': pageSize.toString(),
-        },
-      );
+      final uri =
+          Uri.parse(
+            '$baseUrl/alimonySchedule-schedules/$alimonyScheduleId/alimonySchedule-dues',
+          ).replace(
+            queryParameters: {
+              'alimonyId': alimonyScheduleId,
+              'PageNumber': pageNumber.toString(),
+              'PageSize': pageSize.toString(),
+            },
+          );
       final response = await http.get(uri, headers: headers);
 
       debugPrint('ALIMONY_DUES_STATUS: ${response.statusCode}');
@@ -1149,11 +1154,11 @@ class ApiService {
       final headers = await _getHeaders();
 
       debugPrint(
-        'INITIATE_PAYMENT_URL: $baseUrl/alimony-dues/$alimonyDueId/payments',
+        'INITIATE_PAYMENT_URL: $baseUrl/alimonySchedule-dues/$alimonyDueId/payments',
       );
 
       final response = await http.post(
-        Uri.parse('$baseUrl/alimony-dues/$alimonyDueId/payments'),
+        Uri.parse('$baseUrl/alimonySchedule-dues/$alimonyDueId/payments'),
         headers: headers,
       );
 
@@ -1273,10 +1278,12 @@ class ApiService {
     try {
       final headers = await _getHeaders();
 
-      debugPrint('WITHDRAW_URL: $baseUrl/alimony-dues/$alimonyDueId/withdraw');
+      debugPrint(
+        'WITHDRAW_URL: $baseUrl/alimonySchedule-dues/$alimonyDueId/withdraw',
+      );
 
       final response = await http.post(
-        Uri.parse('$baseUrl/alimony-dues/$alimonyDueId/withdraw'),
+        Uri.parse('$baseUrl/alimonySchedule-dues/$alimonyDueId/withdraw'),
         headers: headers,
         body: jsonEncode({'withdrawalMethod': withdrawalMethod}),
       );
@@ -1690,7 +1697,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب تنبيهات المخالفات: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب تنبيهات المخالفات: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1698,7 +1708,10 @@ class ApiService {
   }
 
   /// PATCH /api/violation-alerts/{alertId}/status
-  static Future<Map<String, dynamic>> updateViolationAlertStatus(String alertId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> updateViolationAlertStatus(
+    String alertId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.patch(
@@ -1709,7 +1722,10 @@ class ApiService {
       if (response.statusCode == 204) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل تحديث حالة المخالفة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تحديث حالة المخالفة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1721,7 +1737,9 @@ class ApiService {
   // ─────────────────────────────────────────────
 
   /// POST /api/visit-centers
-  static Future<Map<String, dynamic>> createVisitCenter(Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> createVisitCenter(
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.post(
@@ -1732,7 +1750,10 @@ class ApiService {
       if (response.statusCode == 201) {
         return {'success': true, 'id': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل إضافة مركز الزيارة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل إضافة مركز الزيارة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1758,7 +1779,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب مراكز الزيارة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب مراكز الزيارة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1766,17 +1790,24 @@ class ApiService {
   }
 
   /// DELETE /api/visit-centers/{visitCenterId}
-  static Future<Map<String, dynamic>> deleteVisitCenter(String visitCenterId) async {
+  static Future<Map<String, dynamic>> deleteVisitCenter(
+    String visitCenterId,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.delete(
-        Uri.parse('$baseUrl/visit-centers/$visitCenterId').replace(queryParameters: {'locationId': visitCenterId}),
+        Uri.parse(
+          '$baseUrl/visit-centers/$visitCenterId',
+        ).replace(queryParameters: {'locationId': visitCenterId}),
         headers: headers,
       );
       if (response.statusCode == 200) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل حذف مركز الزيارة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل حذف مركز الزيارة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1784,17 +1815,24 @@ class ApiService {
   }
 
   /// GET /api/visit-centers/{visitCenterId}
-  static Future<Map<String, dynamic>> getVisitCenter(String visitCenterId) async {
+  static Future<Map<String, dynamic>> getVisitCenter(
+    String visitCenterId,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.get(
-        Uri.parse('$baseUrl/visit-centers/$visitCenterId').replace(queryParameters: {'locationId': visitCenterId}),
+        Uri.parse(
+          '$baseUrl/visit-centers/$visitCenterId',
+        ).replace(queryParameters: {'locationId': visitCenterId}),
         headers: headers,
       );
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب مركز الزيارة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب مركز الزيارة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1802,18 +1840,26 @@ class ApiService {
   }
 
   /// PUT /api/visit-centers/{visitCenterId}
-  static Future<Map<String, dynamic>> updateVisitCenter(String visitCenterId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> updateVisitCenter(
+    String visitCenterId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.put(
-        Uri.parse('$baseUrl/visit-centers/$visitCenterId').replace(queryParameters: {'locationId': visitCenterId}),
+        Uri.parse(
+          '$baseUrl/visit-centers/$visitCenterId',
+        ).replace(queryParameters: {'locationId': visitCenterId}),
         headers: headers,
         body: jsonEncode(requestData),
       );
       if (response.statusCode == 204) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل تحديث مركز الزيارة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تحديث مركز الزيارة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1841,7 +1887,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب الموظفين: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب الموظفين: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1849,7 +1898,10 @@ class ApiService {
   }
 
   /// PUT /api/visit-center-staff/{staffId}
-  static Future<Map<String, dynamic>> updateVisitCenterStaffMember(String staffId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> updateVisitCenterStaffMember(
+    String staffId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.put(
@@ -1860,7 +1912,10 @@ class ApiService {
       if (response.statusCode == 204) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل تحديث الموظف: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تحديث الموظف: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1872,7 +1927,9 @@ class ApiService {
   // ─────────────────────────────────────────────
 
   /// POST /api/visit-schedules
-  static Future<Map<String, dynamic>> createVisitSchedule(Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> createVisitSchedule(
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.post(
@@ -1883,7 +1940,10 @@ class ApiService {
       if (response.statusCode == 201) {
         return {'success': true, 'id': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل إنشاء جدول الزيارة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل إنشاء جدول الزيارة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1891,7 +1951,9 @@ class ApiService {
   }
 
   /// DELETE /api/visit-schedules/{scheduleId}
-  static Future<Map<String, dynamic>> deleteVisitSchedule(String scheduleId) async {
+  static Future<Map<String, dynamic>> deleteVisitSchedule(
+    String scheduleId,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.delete(
@@ -1901,7 +1963,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل حذف الجدول: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل حذف الجدول: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1909,7 +1974,10 @@ class ApiService {
   }
 
   /// PUT /api/visit-schedules/{scheduleId}
-  static Future<Map<String, dynamic>> updateVisitSchedule(String scheduleId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> updateVisitSchedule(
+    String scheduleId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.put(
@@ -1920,7 +1988,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل تحديث الجدول: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تحديث الجدول: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1928,7 +1999,9 @@ class ApiService {
   }
 
   /// GET /api/court-cases/{courtCaseId}/visit-schedules
-  static Future<Map<String, dynamic>> getVisitScheduleByCourtCase(String courtCaseId) async {
+  static Future<Map<String, dynamic>> getVisitScheduleByCourtCase(
+    String courtCaseId,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.get(
@@ -1938,7 +2011,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب الجدول: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب الجدول: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1974,7 +2050,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب الزيارات: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب الزيارات: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -1982,7 +2061,10 @@ class ApiService {
   }
 
   /// PATCH /api/visit-sessions/{visitSessionId}/check-in
-  static Future<Map<String, dynamic>> checkInVisitSession(String visitSessionId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> checkInVisitSession(
+    String visitSessionId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.patch(
@@ -1993,7 +2075,10 @@ class ApiService {
       if (response.statusCode == 204) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل تسجيل الحضور: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تسجيل الحضور: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2001,7 +2086,10 @@ class ApiService {
   }
 
   /// PATCH /api/visit-sessions/{visitSessionId}/check-out
-  static Future<Map<String, dynamic>> checkOutVisitSession(String visitSessionId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> checkOutVisitSession(
+    String visitSessionId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.patch(
@@ -2012,7 +2100,10 @@ class ApiService {
       if (response.statusCode == 204) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل إنهاء الزيارة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل إنهاء الزيارة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2020,7 +2111,10 @@ class ApiService {
   }
 
   /// PATCH /api/visit-sessions/{visitSessionId}
-  static Future<Map<String, dynamic>> setCompanionForVisitSession(String visitSessionId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> setCompanionForVisitSession(
+    String visitSessionId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.patch(
@@ -2047,7 +2141,9 @@ class ApiService {
   // ALIMONY SCHEDULES (Management)
   // ─────────────────────────────────────────────
 
-  static Future<Map<String, dynamic>> createAlimonySchedule(Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> createAlimonySchedule(
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.post(
@@ -2058,14 +2154,20 @@ class ApiService {
       if (response.statusCode == 201) {
         return {'success': true, 'id': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل إنشاء جدول النفقة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل إنشاء جدول النفقة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
     }
   }
 
-  static Future<Map<String, dynamic>> updateAlimonySchedule(String scheduleId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> updateAlimonySchedule(
+    String scheduleId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.put(
@@ -2076,14 +2178,19 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل تحديث جدول النفقة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تحديث جدول النفقة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
     }
   }
 
-  static Future<Map<String, dynamic>> deleteAlimonySchedule(String scheduleId) async {
+  static Future<Map<String, dynamic>> deleteAlimonySchedule(
+    String scheduleId,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.delete(
@@ -2093,7 +2200,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل حذف جدول النفقة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل حذف جدول النفقة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2104,7 +2214,10 @@ class ApiService {
   // COURT CASES (Management)
   // ─────────────────────────────────────────────
 
-  static Future<Map<String, dynamic>> closeCourtCase(String courtCaseId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> closeCourtCase(
+    String courtCaseId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.patch(
@@ -2115,14 +2228,19 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل إغلاق القضية: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل إغلاق القضية: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
     }
   }
 
-  static Future<Map<String, dynamic>> escalateToCourtCase(Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> escalateToCourtCase(
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.post(
@@ -2133,7 +2251,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'id': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل تصعيد القضية: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تصعيد القضية: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2158,7 +2279,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب قضايا الموظف: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب قضايا الموظف: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2189,7 +2313,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب المحاكم: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب المحاكم: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2206,14 +2333,20 @@ class ApiService {
       if (response.statusCode == 204) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل حذف المحكمة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل حذف المحكمة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
     }
   }
 
-  static Future<Map<String, dynamic>> updateCourt(String courtId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> updateCourt(
+    String courtId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.put(
@@ -2224,7 +2357,10 @@ class ApiService {
       if (response.statusCode == 204) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل تحديث المحكمة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تحديث المحكمة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2235,7 +2371,9 @@ class ApiService {
   // COURT STAFF MEMBERS
   // ─────────────────────────────────────────────
 
-  static Future<Map<String, dynamic>> getStaffPerformanceReport(String staffId) async {
+  static Future<Map<String, dynamic>> getStaffPerformanceReport(
+    String staffId,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.get(
@@ -2245,7 +2383,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب تقرير الموظف: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب تقرير الموظف: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2262,7 +2403,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب تقرير الموظف: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب تقرير الموظف: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2287,7 +2431,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب تقارير الموظفين: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب تقارير الموظفين: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2304,7 +2451,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب ملف الموظف: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب ملف الموظف: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2329,14 +2479,20 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب موظفي المحكمة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب موظفي المحكمة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
     }
   }
 
-  static Future<Map<String, dynamic>> updateCourtStaffMember(String staffId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> updateCourtStaffMember(
+    String staffId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.put(
@@ -2347,7 +2503,10 @@ class ApiService {
       if (response.statusCode == 204) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل تحديث بيانات الموظف: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تحديث بيانات الموظف: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2358,7 +2517,9 @@ class ApiService {
   // CUSTODIES (Management)
   // ─────────────────────────────────────────────
 
-  static Future<Map<String, dynamic>> createCustody(Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> createCustody(
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.post(
@@ -2369,14 +2530,20 @@ class ApiService {
       if (response.statusCode == 201) {
         return {'success': true, 'id': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل إضافة حضانة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل إضافة حضانة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
     }
   }
 
-  static Future<Map<String, dynamic>> updateCustody(String custodyId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> updateCustody(
+    String custodyId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.put(
@@ -2387,7 +2554,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل تحديث حضانة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل تحديث حضانة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2404,7 +2574,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true};
       } else {
-        return {'success': false, 'message': 'فشل حذف حضانة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل حذف حضانة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2415,7 +2588,9 @@ class ApiService {
   // HOSTING REQUESTS
   // ─────────────────────────────────────────────
 
-  static Future<Map<String, dynamic>> createHostingRequest(Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> createHostingRequest(
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.post(
@@ -2426,7 +2601,10 @@ class ApiService {
       if (response.statusCode == 200 || response.statusCode == 201) {
         return {'success': true, 'id': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل إنشاء طلب استضافة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل إنشاء طلب استضافة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2453,23 +2631,33 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب طلبات الاستضافة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب طلبات الاستضافة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
     }
   }
 
-  static Future<Map<String, dynamic>> respondToHostingRequest(String requestId, Map<String, dynamic> requestData) async {
+  static Future<Map<String, dynamic>> respondToHostingRequest(
+    String requestId,
+    Map<String, dynamic> requestData,
+  ) async {
     try {
       final headers = await _getHeaders();
-      debugPrint('[respondToHostingRequest] requestId=$requestId body=${jsonEncode(requestData)}');
+      debugPrint(
+        '[respondToHostingRequest] requestId=$requestId body=${jsonEncode(requestData)}',
+      );
       final response = await http.patch(
         Uri.parse('$baseUrl/hosting-requests/$requestId/respond'),
         headers: headers,
         body: jsonEncode(requestData),
       );
-      debugPrint('[respondToHostingRequest] status=${response.statusCode} body=${response.body}');
+      debugPrint(
+        '[respondToHostingRequest] status=${response.statusCode} body=${response.body}',
+      );
       if (response.statusCode == 200 || response.statusCode == 204) {
         return {'success': true};
       } else {
@@ -2477,7 +2665,11 @@ class ApiService {
         try {
           if (response.body.isNotEmpty) {
             final errData = jsonDecode(response.body);
-            errMsg = errData['detail'] ?? errData['message'] ?? errData['title'] ?? errMsg;
+            errMsg =
+                errData['detail'] ??
+                errData['message'] ??
+                errData['title'] ??
+                errMsg;
           }
         } catch (_) {}
         return {'success': false, 'message': errMsg};
@@ -2491,7 +2683,9 @@ class ApiService {
   // CHILDREN
   // ─────────────────────────────────────────────
 
-  static Future<Map<String, dynamic>> listChildrenByFamily(String familyId) async {
+  static Future<Map<String, dynamic>> listChildrenByFamily(
+    String familyId,
+  ) async {
     try {
       final headers = await _getHeaders();
       final response = await http.get(
@@ -2501,7 +2695,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب بيانات الأطفال: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب بيانات الأطفال: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
@@ -2526,12 +2723,13 @@ class ApiService {
       if (response.statusCode == 200) {
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        return {'success': false, 'message': 'فشل جلب أطفال المدرسة: ${response.statusCode}'};
+        return {
+          'success': false,
+          'message': 'فشل جلب أطفال المدرسة: ${response.statusCode}',
+        };
       }
     } catch (e) {
       return {'success': false, 'message': 'خطأ في الاتصال: $e'};
     }
   }
-
-
 }

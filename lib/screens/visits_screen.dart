@@ -37,8 +37,18 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
   String _getArabicMonth(int month) {
     const months = [
-      'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+      'يناير',
+      'فبراير',
+      'مارس',
+      'أبريل',
+      'مايو',
+      'يونيو',
+      'يوليو',
+      'أغسطس',
+      'سبتمبر',
+      'أكتوبر',
+      'نوفمبر',
+      'ديسمبر',
     ];
     return months[month - 1];
   }
@@ -92,7 +102,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
       for (final visit in allVisits) {
         final locationId =
             visit['locationId']?.toString() ??
-            visit['location']?['id']?.toString();
+            visit['location']?['id']?.toString() ??
+            visit['visitCenterId']?.toString() ??
+            visit['visitCenter']?['id']?.toString();
         if (locationId != null && !locationCache.containsKey(locationId)) {
           try {
             final locRes = await ApiService.getVisitCenter(locationId);
@@ -164,7 +176,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
       // Step 4: Map visits and set state
       setState(() {
         _currentRole = isCustodian ? 'custodian' : 'non_custodian';
-        
+
         _allVisits = allVisits.map((v) {
           final startAt = v['startAt'] != null
               ? DateTime.tryParse(v['startAt'].toString())
@@ -177,7 +189,11 @@ class _VisitsScreenState extends State<VisitsScreen> {
           };
         }).toList();
 
-        final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+        final today = DateTime(
+          DateTime.now().year,
+          DateTime.now().month,
+          DateTime.now().day,
+        );
         _upcomingVisits = allVisits
             .where((v) {
               final status = v['status'];
@@ -190,7 +206,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
                   ? DateTime.tryParse(v['startAt'].toString())
                   : null;
               if (startAt == null) return false;
-              
+
               // Only include visits from today onwards
               return !startAt.isBefore(today);
             })
@@ -211,11 +227,14 @@ class _VisitsScreenState extends State<VisitsScreen> {
                 'locationName': () {
                   final locId =
                       v['locationId']?.toString() ??
-                      v['location']?['id']?.toString();
+                      v['location']?['id']?.toString() ??
+                      v['visitCenterId']?.toString() ??
+                      v['visitCenter']?['id']?.toString();
                   if (locId != null && locationCache.containsKey(locId)) {
                     return locationCache[locId]!;
                   }
                   return v['location']?['name']?.toString() ??
+                      v['visitCenter']?['name']?.toString() ??
                       v['locationName']?.toString() ??
                       'لم يحدد';
                 }(),
@@ -242,6 +261,20 @@ class _VisitsScreenState extends State<VisitsScreen> {
               final endAt = v['endAt'] != null
                   ? DateTime.tryParse(v['endAt'].toString())
                   : null;
+              final attendance = v['attendance'] as Map<String, dynamic>?;
+              final actualArrival =
+                  attendance?['nonCustodialCheckedInAt'] ??
+                  attendance?['companionCheckedInAt'] ??
+                  v['checkedInAt'] ??
+                  v['nonCustodialCheckedInAt'] ??
+                  v['actualStartTime'];
+              final actualDeparture =
+                  attendance?['nonCustodialCheckedOutAt'] ??
+                  attendance?['companionCheckedOutAt'] ??
+                  v['checkedOutAt'] ??
+                  v['nonCustodialCheckedOutAt'] ??
+                  v['actualEndTime'];
+
               return {
                 ...v as Map<String, dynamic>,
                 'date': startAt != null
@@ -249,26 +282,27 @@ class _VisitsScreenState extends State<VisitsScreen> {
                     : '',
                 'startTime': startAt != null ? _formatDateTime(startAt) : '',
                 'endTime': endAt != null ? _formatDateTime(endAt) : '',
-                'actualArrivalTime': v['nonCustodialCheckedInAt'] != null
+                'actualArrivalTime': actualArrival != null
                     ? _formatDateTime(
-                        DateTime.tryParse(
-                          v['nonCustodialCheckedInAt'].toString(),
-                        ),
+                        DateTime.tryParse(actualArrival.toString()),
                       )
                     : null,
-                'actualDepartureTime': v['companionCheckedInAt'] != null
+                'actualDepartureTime': actualDeparture != null
                     ? _formatDateTime(
-                        DateTime.tryParse(v['companionCheckedInAt'].toString()),
+                        DateTime.tryParse(actualDeparture.toString()),
                       )
                     : null,
                 'locationName': () {
                   final locId =
                       v['locationId']?.toString() ??
-                      v['location']?['id']?.toString();
+                      v['location']?['id']?.toString() ??
+                      v['visitCenterId']?.toString() ??
+                      v['visitCenter']?['id']?.toString();
                   if (locId != null && locationCache.containsKey(locId)) {
                     return locationCache[locId]!;
                   }
                   return v['location']?['name']?.toString() ??
+                      v['visitCenter']?['name']?.toString() ??
                       v['locationName']?.toString() ??
                       'لم يحدد';
                 }(),
@@ -278,15 +312,23 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
         // Sort upcoming visits: closest date first
         _upcomingVisits.sort((a, b) {
-          final dateA = DateTime.tryParse(a['startAt']?.toString() ?? '') ?? DateTime(9999);
-          final dateB = DateTime.tryParse(b['startAt']?.toString() ?? '') ?? DateTime(9999);
+          final dateA =
+              DateTime.tryParse(a['startAt']?.toString() ?? '') ??
+              DateTime(9999);
+          final dateB =
+              DateTime.tryParse(b['startAt']?.toString() ?? '') ??
+              DateTime(9999);
           return dateA.compareTo(dateB);
         });
 
         // Sort past visits: most recent past visit first
         _pastVisits.sort((a, b) {
-          final dateA = DateTime.tryParse(a['startAt']?.toString() ?? '') ?? DateTime(2000);
-          final dateB = DateTime.tryParse(b['startAt']?.toString() ?? '') ?? DateTime(2000);
+          final dateA =
+              DateTime.tryParse(a['startAt']?.toString() ?? '') ??
+              DateTime(2000);
+          final dateB =
+              DateTime.tryParse(b['startAt']?.toString() ?? '') ??
+              DateTime(2000);
           return dateB.compareTo(dateA);
         });
 
@@ -306,7 +348,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
           status: 'Pending',
           pageSize: 20,
         );
-        debugPrint('[PendingRequests] success=${pendingRes["success"]} data=${pendingRes["data"]}');
+        debugPrint(
+          '[PendingRequests] success=${pendingRes["success"]} data=${pendingRes["data"]}',
+        );
         if (pendingRes['success']) {
           // Response structure: { items: [...] }
           final rawItems =
@@ -409,7 +453,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
                             const Center(child: Text('لا توجد زيارات مسجلة'))
                           else
                             _buildVisitDetailsBox(
-                              _upcomingVisits.isNotEmpty ? _upcomingVisits.first : _pastVisits.first,
+                              _upcomingVisits.isNotEmpty
+                                  ? _upcomingVisits.first
+                                  : _pastVisits.first,
                             ),
                           SizedBox(height: 24.h),
                           _buildSectionTitle('الزيارات السابقة'),
@@ -762,7 +808,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
       context: context,
       builder: (context) {
         final TextEditingController reasonController = TextEditingController();
-        final TextEditingController startDateController = TextEditingController();
+        final TextEditingController startDateController =
+            TextEditingController();
         final TextEditingController endDateController = TextEditingController();
         String startDateIso = '';
         String endDateIso = '';
@@ -819,8 +866,10 @@ class _VisitsScreenState extends State<VisitsScreen> {
                               lastDate: DateTime(2100),
                             );
                             if (date != null) {
-                              startDateIso = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-                              startDateController.text = '${date.day}/${date.month}/${date.year}';
+                              startDateIso =
+                                  '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                              startDateController.text =
+                                  '${date.day}/${date.month}/${date.year}';
                             }
                           },
                           textAlign: TextAlign.start,
@@ -880,8 +929,10 @@ class _VisitsScreenState extends State<VisitsScreen> {
                               lastDate: DateTime(2100),
                             );
                             if (date != null) {
-                              endDateIso = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-                              endDateController.text = '${date.day}/${date.month}/${date.year}';
+                              endDateIso =
+                                  '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                              endDateController.text =
+                                  '${date.day}/${date.month}/${date.year}';
                             }
                           },
                           textAlign: TextAlign.start,
@@ -1005,7 +1056,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
                               flex: 1,
                               child: ElevatedButton(
                                 onPressed: () async {
-                                  if (startDateIso.isEmpty || endDateIso.isEmpty) {
+                                  if (startDateIso.isEmpty ||
+                                      endDateIso.isEmpty) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
                                         content: Text('يرجى اختيار التاريخ'),
@@ -1018,9 +1070,13 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                     final start = DateTime.parse(startDateIso);
                                     final end = DateTime.parse(endDateIso);
                                     if (end.isBefore(start)) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         const SnackBar(
-                                          content: Text('تاريخ النهاية يجب أن يكون بعد تاريخ البداية'),
+                                          content: Text(
+                                            'تاريخ النهاية يجب أن يكون بعد تاريخ البداية',
+                                          ),
                                         ),
                                       );
                                       return;
@@ -1028,7 +1084,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                   } catch (_) {}
                                   final res =
                                       await ApiService.createHostingRequest({
-                                        'familyId': _familyId, // Add familyId explicitly
+                                        'familyId':
+                                            _familyId, // Add familyId explicitly
                                         'startDate': startDateIso,
                                         'endDate': endDateIso,
                                         'reason': reasonController.text,
@@ -1112,13 +1169,21 @@ class _VisitsScreenState extends State<VisitsScreen> {
     );
   }
 
-
   Widget _buildCalendarView() {
     final allKnownVisits = _allVisits;
-    
-    final firstDayOfMonth = DateTime(_currentMonth.year, _currentMonth.month, 1);
-    final daysInMonth = DateUtils.getDaysInMonth(_currentMonth.year, _currentMonth.month);
-    final emptyCells = firstDayOfMonth.weekday == 7 ? 0 : firstDayOfMonth.weekday;
+
+    final firstDayOfMonth = DateTime(
+      _currentMonth.year,
+      _currentMonth.month,
+      1,
+    );
+    final daysInMonth = DateUtils.getDaysInMonth(
+      _currentMonth.year,
+      _currentMonth.month,
+    );
+    final emptyCells = firstDayOfMonth.weekday == 7
+        ? 0
+        : firstDayOfMonth.weekday;
     final totalCells = emptyCells + daysInMonth;
 
     return Container(
@@ -1141,10 +1206,14 @@ class _VisitsScreenState extends State<VisitsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                icon: const Icon(Icons.chevron_right, color: Color(0xFF1E3A8A)),
+                icon: const Icon(Icons.chevron_left, color: Color(0xFF1E3A8A)),
                 onPressed: () {
                   setState(() {
-                    _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1, 1);
+                    _currentMonth = DateTime(
+                      _currentMonth.year,
+                      _currentMonth.month - 1,
+                      1,
+                    );
                   });
                 },
               ),
@@ -1157,37 +1226,52 @@ class _VisitsScreenState extends State<VisitsScreen> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.chevron_left, color: Color(0xFF1E3A8A)),
+                icon: const Icon(Icons.chevron_right, color: Color(0xFF1E3A8A)),
                 onPressed: () {
                   setState(() {
-                    _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 1);
+                    _currentMonth = DateTime(
+                      _currentMonth.year,
+                      _currentMonth.month + 1,
+                      1,
+                    );
                   });
                 },
               ),
             ],
           ),
           SizedBox(height: 16.h),
-          
+
           // Days of week
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: const ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت']
-                .map((day) => Expanded(
-                      child: Center(
-                        child: Text(
-                          day,
-                          style: TextStyle(
-                            color: Color(0xFF9CA3AF),
-                            fontSize: 12.sp,
-                            fontWeight: FontWeight.w500,
+            children:
+                const [
+                      'أحد',
+                      'إثنين',
+                      'ثلاثاء',
+                      'أربعاء',
+                      'خميس',
+                      'جمعة',
+                      'سبت',
+                    ]
+                    .map(
+                      (day) => Expanded(
+                        child: Center(
+                          child: Text(
+                            day,
+                            style: TextStyle(
+                              color: Color(0xFF9CA3AF),
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ),
-                    ))
-                .toList(),
+                    )
+                    .toList(),
           ),
           SizedBox(height: 16.h),
-          
+
           // Grid of dates
           GridView.builder(
             shrinkWrap: true,
@@ -1202,19 +1286,27 @@ class _VisitsScreenState extends State<VisitsScreen> {
                 return const SizedBox();
               }
               final day = index - emptyCells + 1;
-              final currentDay = DateTime(_currentMonth.year, _currentMonth.month, day);
-              
+              final currentDay = DateTime(
+                _currentMonth.year,
+                _currentMonth.month,
+                day,
+              );
+
               bool isVisitDay = allKnownVisits.any((v) {
-                if (v['date'] == null || v['date'].toString().isEmpty) return false;
+                if (v['date'] == null || v['date'].toString().isEmpty)
+                  return false;
                 try {
                   final vd = DateTime.parse(v['date'].toString());
-                  return vd.year == currentDay.year && vd.month == currentDay.month && vd.day == currentDay.day;
+                  return vd.year == currentDay.year &&
+                      vd.month == currentDay.month &&
+                      vd.day == currentDay.day;
                 } catch (_) {
                   return false;
                 }
               });
 
-              bool isToday = currentDay.year == DateTime.now().year &&
+              bool isToday =
+                  currentDay.year == DateTime.now().year &&
                   currentDay.month == DateTime.now().month &&
                   currentDay.day == DateTime.now().day;
 
@@ -1226,16 +1318,24 @@ class _VisitsScreenState extends State<VisitsScreen> {
                     height: 36.r,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isVisitDay ? const Color(0xFFEFF6FF) : Colors.transparent,
-                      border: isToday && !isVisitDay ? Border.all(color: const Color(0xFF1E3A8A)) : null,
+                      color: isVisitDay
+                          ? const Color(0xFFEFF6FF)
+                          : Colors.transparent,
+                      border: isToday && !isVisitDay
+                          ? Border.all(color: const Color(0xFF1E3A8A))
+                          : null,
                     ),
                     child: Center(
                       child: Text(
                         day.toString(),
                         style: TextStyle(
                           fontSize: 14.sp,
-                          fontWeight: isVisitDay ? FontWeight.bold : FontWeight.normal,
-                          color: isVisitDay ? const Color(0xFF1E3A8A) : const Color(0xFF6B7280),
+                          fontWeight: isVisitDay
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: isVisitDay
+                              ? const Color(0xFF1E3A8A)
+                              : const Color(0xFF6B7280),
                         ),
                       ),
                     ),
@@ -1257,12 +1357,18 @@ class _VisitsScreenState extends State<VisitsScreen> {
             },
           ),
           SizedBox(height: 16.h),
-          
+
           // Legend
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('اليوم', style: TextStyle(fontSize: 12.sp, color: const Color(0xFF6B7280))),
+              Text(
+                'اليوم',
+                style: TextStyle(
+                  fontSize: 12.sp,
+                  color: const Color(0xFF6B7280),
+                ),
+              ),
               SizedBox(width: 8.w),
               Container(
                 width: 16.r,
@@ -1273,7 +1379,13 @@ class _VisitsScreenState extends State<VisitsScreen> {
                 ),
               ),
               SizedBox(width: 24.w),
-              Text('يوم زيارة', style: TextStyle(fontSize: 12.sp, color: const Color(0xFF6B7280))),
+              Text(
+                'يوم زيارة',
+                style: TextStyle(
+                  fontSize: 12.sp,
+                  color: const Color(0xFF6B7280),
+                ),
+              ),
               SizedBox(width: 8.w),
               Container(
                 width: 16.r,
@@ -1302,7 +1414,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
   }
 
   Widget _buildVisitDetailsBox(Map<String, dynamic> visit) {
-    final time = '${visit['startTime'] ?? 'غير محدد'} - ${visit['endTime'] ?? 'غير محدد'}';
+    final time =
+        '${visit['startTime'] ?? 'غير محدد'} - ${visit['endTime'] ?? 'غير محدد'}';
     final location = visit['locationName']?.toString() ?? 'غير محدد';
 
     return Container(
@@ -1327,7 +1440,11 @@ class _VisitsScreenState extends State<VisitsScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.access_time_rounded, color: Color(0xFF1E3A8A), size: 18),
+                    const Icon(
+                      Icons.access_time_rounded,
+                      color: Color(0xFF1E3A8A),
+                      size: 18,
+                    ),
                     SizedBox(width: 8.w),
                     Text(
                       'موعد الزيارة',
@@ -1365,7 +1482,11 @@ class _VisitsScreenState extends State<VisitsScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.location_on_rounded, color: Color(0xFF1E3A8A), size: 18),
+                    const Icon(
+                      Icons.location_on_rounded,
+                      color: Color(0xFF1E3A8A),
+                      size: 18,
+                    ),
                     SizedBox(width: 8.w),
                     Text(
                       'مكان الزيارة',
@@ -1711,7 +1832,11 @@ class _VisitsScreenState extends State<VisitsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _buildSectionTitle(_isCustodian ? 'طلبات الطرف الآخر المعلقة' : 'طلبات المكوث المعلقة الخاصة بك'),
+            _buildSectionTitle(
+              _isCustodian
+                  ? 'طلبات الطرف الآخر المعلقة'
+                  : 'طلبات المكوث المعلقة الخاصة بك',
+            ),
             if (pendingOnes.isNotEmpty)
               Container(
                 width: 20.r,
@@ -1740,22 +1865,28 @@ class _VisitsScreenState extends State<VisitsScreen> {
           ...pendingOnes.map((request) {
             // Determine requester name from API: fatherName / motherName
             final requesterName = _isCustodian
-                ? (request['fatherName'] ?? request['motherName'] ?? 'الطرف الآخر')
+                ? (request['fatherName'] ??
+                      request['motherName'] ??
+                      'الطرف الآخر')
                 : (request['fatherName'] ?? request['motherName'] ?? 'أنت');
 
             // Debug: print the full request object to verify id field
-            debugPrint('[PendingCard] request keys=${request.keys.toList()} id=${request["id"]} hostingRequestId=${request["hostingRequestId"]}');
+            debugPrint(
+              '[PendingCard] request keys=${request.keys.toList()} id=${request["id"]} hostingRequestId=${request["hostingRequestId"]}',
+            );
 
             return Padding(
               padding: EdgeInsets.only(bottom: 16.h),
               child: _buildPendingRequestCard(
                 context: context,
-                requestId: (request['id'] ?? request['hostingRequestId'] ?? '').toString(),
+                requestId: (request['id'] ?? request['hostingRequestId'] ?? '')
+                    .toString(),
                 requesterName: requesterName,
                 startDate: request['startDate'] ?? request['date'] ?? '',
                 endDate: request['endDate'] ?? '',
                 reason: request['reason'] ?? request['reasonNote'] ?? '',
-                requestedAt: request['requestedAt'] ?? request['createdAt'] ?? '',
+                requestedAt:
+                    request['requestedAt'] ?? request['createdAt'] ?? '',
               ),
             );
           }),
@@ -1778,7 +1909,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
       if (requestedAt.isNotEmpty) {
         final dt = DateTime.tryParse(requestedAt);
         if (dt != null) {
-          formattedDate = '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+          formattedDate =
+              '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
         }
       }
     } catch (_) {}
@@ -1841,7 +1973,10 @@ class _VisitsScreenState extends State<VisitsScreen> {
                   ),
                 ),
                 Container(
-                  padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 4.h,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFF6900),
                     borderRadius: BorderRadius.circular(8.r),
@@ -1870,14 +2005,14 @@ class _VisitsScreenState extends State<VisitsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildInfoRowWithLabel('مقدم الطلب:', requesterName),
-                SizedBox(height: 8.h),
                 _buildInfoRowWithLabel('من:', startDate),
                 SizedBox(height: 8.h),
                 _buildInfoRowWithLabel('إلى:', endDate),
                 if (reason.isNotEmpty) ...[
                   SizedBox(height: 12.h),
-                  Divider(color: const Color(0xFF6B7280).withValues(alpha: 0.2)),
+                  Divider(
+                    color: const Color(0xFF6B7280).withValues(alpha: 0.2),
+                  ),
                   SizedBox(height: 8.h),
                   RichText(
                     text: TextSpan(
@@ -1927,7 +2062,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(res['message'] ?? 'فشلت الموافقة'),
+                                content: Text(
+                                  res['message'] ?? 'فشلت الموافقة',
+                                ),
                                 backgroundColor: Colors.red,
                               ),
                             );
@@ -1950,7 +2087,10 @@ class _VisitsScreenState extends State<VisitsScreen> {
                           SizedBox(width: 6.w),
                           Text(
                             'موافقة',
-                            style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ],
                       ),
@@ -1959,7 +2099,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
                   SizedBox(width: 12.w),
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => _showRejectDialog(context, requestId, 'طلب مكوث'),
+                      onPressed: () =>
+                          _showRejectDialog(context, requestId, 'طلب مكوث'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFE7000B),
                         side: BorderSide(
@@ -1978,7 +2119,10 @@ class _VisitsScreenState extends State<VisitsScreen> {
                           SizedBox(width: 6.w),
                           Text(
                             'رفض',
-                            style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ],
                       ),
@@ -1997,6 +2141,109 @@ class _VisitsScreenState extends State<VisitsScreen> {
     final nextVisitId = _upcomingVisits.isNotEmpty
         ? (_upcomingVisits.first['id'] ?? '').toString()
         : null;
+
+    final companionNationalId = _upcomingVisits.isNotEmpty
+        ? (_upcomingVisits.first['companionNationalId'] ?? '').toString()
+        : '';
+
+    if (companionNationalId.isNotEmpty) {
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24.r),
+          border: Border.all(
+            color: const Color(0xFFBFDBFE), // Light blue border
+            width: 1.5,
+          ),
+        ),
+        padding: EdgeInsets.all(24.r),
+        child: Column(
+          children: [
+            Container(
+              padding: EdgeInsets.all(12.r),
+              decoration: const BoxDecoration(
+                color: Color(0xFFDCFCE7), // Light green circle
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.check_circle_outline,
+                color: const Color(0xFF16A34A),
+                size: 32.r,
+              ),
+            ),
+            SizedBox(height: 16.h),
+            Text(
+              'تم تسجيل مرافق بديل',
+              style: TextStyle(
+                fontSize: 18.sp,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF1A1A2E),
+              ),
+            ),
+            SizedBox(height: 20.h),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(vertical: 16.h),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9), // Very light blue/grey
+                borderRadius: BorderRadius.circular(12.r),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    'الرقم القومي للمرافق',
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                  SizedBox(height: 4.h),
+                  Text(
+                    companionNationalId,
+                    style: TextStyle(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF1E3A8A),
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: 16.h),
+            InkWell(
+              onTap: () {
+                if (nextVisitId != null) {
+                  _showAddCompanionDialog(
+                    context,
+                    nextVisitId,
+                    currentCompanionId: companionNationalId,
+                  );
+                }
+              },
+              borderRadius: BorderRadius.circular(12.r),
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(vertical: 12.h),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  'تغيير المرافق',
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF1A1A2E),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Ink(
       decoration: BoxDecoration(
@@ -2138,13 +2385,17 @@ class _VisitsScreenState extends State<VisitsScreen> {
     );
   }
 
-
-
-  void _showAddCompanionDialog(BuildContext context, String visitationId) {
+  void _showAddCompanionDialog(
+    BuildContext context,
+    String visitationId, {
+    String? currentCompanionId,
+  }) {
     showDialog(
       context: context,
       builder: (context) {
-        final TextEditingController idController = TextEditingController();
+        final TextEditingController idController = TextEditingController(
+          text: currentCompanionId,
+        );
         bool isLoading = false;
 
         return StatefulBuilder(
@@ -2168,7 +2419,10 @@ class _VisitsScreenState extends State<VisitsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'إضافة مرافق',
+                          currentCompanionId != null &&
+                                  currentCompanionId.isNotEmpty
+                              ? 'تغيير مرافق'
+                              : 'إضافة مرافق',
                           style: TextStyle(
                             fontSize: 18.sp,
                             fontWeight: FontWeight.bold,
@@ -2223,9 +2477,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                     ? () async {
                                         setState(() => isLoading = true);
                                         final result =
-                                            await ApiService.setCompanionForVisitSession(
+                                            await ApiService.setCompanionForVisitation(
                                               visitationId,
-                                              {'companionNationalId': idController.text},
+                                              idController.text,
                                             );
                                         setState(() => isLoading = false);
                                         if (result['success']) {
@@ -2400,7 +2654,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
         final TextEditingController reasonController = TextEditingController();
         int charCount = 0;
 
-        debugPrint('[_showRejectDialog] requestId="$requestId" requestType=$requestType');
+        debugPrint(
+          '[_showRejectDialog] requestId="$requestId" requestType=$requestType',
+        );
 
         String warningAction = requestType == 'طلب مكوث'
             ? 'طلب المكوث'
@@ -2561,10 +2817,16 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                 Expanded(
                                   child: ElevatedButton(
                                     onPressed: () async {
-                                      if (reasonController.text.trim().isEmpty) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                      if (reasonController.text
+                                          .trim()
+                                          .isEmpty) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           const SnackBar(
-                                            content: Text('يرجى كتابة سبب الرفض أولاً'),
+                                            content: Text(
+                                              'يرجى كتابة سبب الرفض أولاً',
+                                            ),
                                             backgroundColor: Colors.orange,
                                           ),
                                         );
@@ -2575,8 +2837,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                             requestId,
                                             {
                                               'isAccepted': false,
-                                              'reasonNote':
-                                                  reasonController.text.trim(),
+                                              'reasonNote': reasonController
+                                                  .text
+                                                  .trim(),
                                             },
                                           );
                                       if (res['success']) {
@@ -2591,8 +2854,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                           ).showSnackBar(
                                             SnackBar(
                                               content: Text(
-                                                res['message'] ??
-                                                    'فشل الرفض',
+                                                res['message'] ?? 'فشل الرفض',
                                               ),
                                               backgroundColor: Colors.red,
                                             ),

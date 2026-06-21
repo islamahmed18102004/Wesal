@@ -238,18 +238,29 @@ class _AlimonyScreenState extends State<AlimonyScreen>
                               // عرض آخر 3 دفعات مدفوعة فعلاً
                               Builder(
                                 builder: (context) {
-                                  final paidList = _paymentsDue.where((p) => p.isPaid).toList();
-                                  paidList.sort((a, b) => (b.paidAt ?? b.dueDate).compareTo(a.paidAt ?? a.dueDate));
+                                  final paidList = _paymentsDue
+                                      .where((p) => p.isPaid)
+                                      .toList();
+                                  paidList.sort(
+                                    (a, b) => (b.paidAt ?? b.dueDate).compareTo(
+                                      a.paidAt ?? a.dueDate,
+                                    ),
+                                  );
                                   if (paidList.isEmpty) {
-                                    return const Center(child: Text('لا يوجد سجل مدفوعات حالياً'));
+                                    return const Center(
+                                      child: Text('لا يوجد سجل مدفوعات حالياً'),
+                                    );
                                   }
                                   return Column(
                                     children: paidList.take(3).map((payment) {
-                                      final dateFmt = _formatDate(payment.paidAt ?? payment.dueDate);
+                                      final dateFmt = _formatDate(
+                                        payment.paidAt ?? payment.dueDate,
+                                      );
                                       return _buildPaymentHistoryItem(
                                         month: payment.billingMonth ?? '',
                                         date: dateFmt,
-                                        amount: '${payment.amount.toStringAsFixed(0)} ج.م',
+                                        amount:
+                                            '${payment.amount.toStringAsFixed(0)} ج.م',
                                         status: 'مدفوع',
                                         isSuccess: true,
                                       );
@@ -261,7 +272,9 @@ class _AlimonyScreenState extends State<AlimonyScreen>
                               _buildNotificationsCard(),
                               SizedBox(height: 16.h),
                               _buildMotherWithdrawSection(context),
-                              if (_paymentsDue.any((p) => p.status?.toLowerCase() == 'overdue')) ...[
+                              if (_paymentsDue.any(
+                                (p) => p.status?.toLowerCase() == 'overdue',
+                              )) ...[
                                 SizedBox(height: 16.h),
                                 _buildUnpaidWarningCard(),
                               ],
@@ -733,12 +746,24 @@ class _AlimonyScreenState extends State<AlimonyScreen>
   }
 
   Widget _buildUpcomingAlimonyCard() {
-    final upcomingPayments =
-        _paymentsDue.where((p) => p.status?.toLowerCase() == 'pending').toList()
-          ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    final today = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    );
 
-    final nextPayment = upcomingPayments.isNotEmpty
-        ? upcomingPayments.first
+    // نجلب الدفعات المعلقة (Pending) التي تاريخها >= اليوم فقط
+    final pendingFromToday = _paymentsDue.where((p) {
+      if (p.status?.toLowerCase() != 'pending') return false;
+      final dueDate = DateTime.tryParse(p.dueDate);
+      if (dueDate == null) return false;
+      final dueDateOnly = DateTime(dueDate.year, dueDate.month, dueDate.day);
+      return !dueDateOnly.isBefore(today);
+    }).toList()..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+
+    // أقرب نفقة لم يتم دفعها من تاريخ اليوم فأكثر
+    final nextPayment = pendingFromToday.isNotEmpty
+        ? pendingFromToday.first
         : null;
 
     final amountRaw = nextPayment?.amount ?? _alimonyDetails?.amount ?? 0;
@@ -777,7 +802,7 @@ class _AlimonyScreenState extends State<AlimonyScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'النفقة الشهرية',
+                      'النفقة المستحقة',
                       style: TextStyle(
                         color: const Color(0xFF9CA3AF),
                         fontSize: 12.sp,
@@ -1068,22 +1093,38 @@ class _AlimonyScreenState extends State<AlimonyScreen>
         TextButton(
           onPressed: () {
             final paidPayments = _paymentsDue.where((p) => p.isPaid).toList()
-               ..sort((a, b) => (b.paidAt ?? b.dueDate).compareTo(a.paidAt ?? a.dueDate));
-            final mappedHistory = paidPayments.map((p) => {
-               'billingMonth': p.billingMonth ?? '',
-               'amount': p.amount,
-               'dueDate': p.dueDate,
-               'paymentDate': p.paidAt ?? '',
-               'paymentMethod': 'بطاقة بنكية',
-               'referenceNumber': p.id,
-               'status': 'Success'
-            }).toList();
+              ..sort(
+                (a, b) =>
+                    (b.paidAt ?? b.dueDate).compareTo(a.paidAt ?? a.dueDate),
+              );
+
+            final father = _familyData?['father'] as Map<String, dynamic>?;
+            final mother = _familyData?['mother'] as Map<String, dynamic>?;
+
+            final mappedHistory = paidPayments
+                .map(
+                  (p) => {
+                    'billingMonth': p.billingMonth ?? '',
+                    'amount': p.amount,
+                    'dueDate': p.dueDate,
+                    'paymentDate': p.paidAt ?? '',
+                    'paymentMethod': 'بطاقة بنكية',
+                    'referenceNumber': p.id,
+                    'status': 'Success',
+                  },
+                )
+                .toList();
 
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => AlimonyHistoryScreen(
                   history: mappedHistory,
+                  fatherName: father?['fullName']?.toString() ?? '',
+                  fatherNationalId: father?['nationalId']?.toString() ?? '',
+                  motherName: mother?['fullName']?.toString() ?? '',
+                  motherNationalId: mother?['nationalId']?.toString() ?? '',
+                  alimonyType: _alimonyDetails?.frequency ?? 'نفقة دورية',
                 ),
               ),
             );
@@ -1197,7 +1238,9 @@ class _AlimonyScreenState extends State<AlimonyScreen>
   Widget _buildMotherWithdrawSection(BuildContext context) {
     // النفقات المدفوعة من الأب ولم تُسحب بعد (status == 'paid' or isPaid)
     final paidDues = _paymentsDue.where((p) => p.isPaid).toList()
-      ..sort((a, b) => (b.paidAt ?? b.dueDate).compareTo(a.paidAt ?? a.dueDate));
+      ..sort(
+        (a, b) => (b.paidAt ?? b.dueDate).compareTo(a.paidAt ?? a.dueDate),
+      );
 
     if (paidDues.isEmpty) {
       return Container(
@@ -1384,7 +1427,9 @@ class _AlimonyScreenState extends State<AlimonyScreen>
       builder: (_) => PopScope(
         canPop: false,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1392,7 +1437,10 @@ class _AlimonyScreenState extends State<AlimonyScreen>
               const SizedBox(height: 16),
               const Text(
                 'جاري معالجة طلب السحب...',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF166634)),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF166634),
+                ),
               ),
             ],
           ),
@@ -1423,7 +1471,9 @@ class _AlimonyScreenState extends State<AlimonyScreen>
           builder: (ctx) => Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: const Text(
                 'ربط الحساب البنكي',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -1519,7 +1569,6 @@ class _AlimonyScreenState extends State<AlimonyScreen>
           ),
         );
       }
-
     } catch (e) {
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();

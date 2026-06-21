@@ -412,7 +412,7 @@ class _CaseDetailsScreenState extends State<CaseDetailsScreen> {
       rawCaseType =
           _courtCase?['caseCategory']?.toString() ??
           _courtCase?['category']?.toString() ??
-          'حضانة وزيارة';
+          ' أحوال شخصية';
     }
 
     final typeMapping = {
@@ -674,11 +674,6 @@ class _CaseDetailsScreenState extends State<CaseDetailsScreen> {
         _courtCase?['courtAddress']?.toString() ??
         (_courtCase?['court'] as Map?)?['address']?.toString() ??
         'غير محدد';
-    final courtPhone =
-        _courtData?['phoneNumber']?.toString() ??
-        _courtData?['phone']?.toString() ??
-        _courtCase?['courtPhone']?.toString() ??
-        'غير متوفر';
 
     return _buildSectionCard(
       title: 'بيانات محكمة الأسرة ',
@@ -701,22 +696,6 @@ class _CaseDetailsScreenState extends State<CaseDetailsScreen> {
               SizedBox(height: 4.h),
               Text(
                 courtAddress,
-                style: TextStyle(
-                  fontSize: 11.sp,
-                  color: const Color(0xFF6B7280),
-                ),
-              ),
-              SizedBox(height: 4.h),
-              Text(
-                'رقم الهاتف: $courtPhone',
-                style: TextStyle(
-                  fontSize: 11.sp,
-                  color: const Color(0xFF6B7280),
-                ),
-              ),
-              SizedBox(height: 4.h),
-              Text(
-                'ساعات العمل: السبت - الخميس (8:00 ص - 2:00 م)',
                 style: TextStyle(
                   fontSize: 11.sp,
                   color: const Color(0xFF6B7280),

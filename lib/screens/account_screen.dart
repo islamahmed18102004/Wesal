@@ -29,9 +29,9 @@ class _AccountScreenState extends State<AccountScreen> {
 
   // ─── Complaint types enum ───────────────────────────────────────────────────
   static const Map<String, String> _complaintTypes = {
-    'VisitDelay': 'تعطيل ميعاد الزيارة',
-    'AlimonyIssue': 'مشكلة في النفقة',
-    'DataModification': 'طلب تعديل البيانات',
+    'AlimonyIssue': 'تأخير او امتناع عن سداد النفقة',
+    'VisitDelay': 'تعطيل أو تخلف عن موعد الرؤية',
+    'harassment': 'التعرض لمضايقة او سوء سلوك',
   };
 
   @override

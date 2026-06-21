@@ -989,11 +989,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildAlimonyCard(BuildContext context) {
     PaymentDue? targetPayment;
     if (_paymentsDue.isNotEmpty) {
-      // Find the nearest unpaid payment
-      final unpaidPayments = _paymentsDue.where((p) => !p.isPaid && p.dueDate.isNotEmpty).toList();
-      unpaidPayments.sort((a, b) => a.dueDate.compareTo(b.dueDate));
-      if (unpaidPayments.isNotEmpty) {
-        targetPayment = unpaidPayments.first;
+      final today = DateTime(
+        DateTime.now().year,
+        DateTime.now().month,
+        DateTime.now().day,
+      );
+      // نفس منطق صفحة النفقات: أقرب دفعة Pending من تاريخ اليوم فأكثر
+      final pendingFromToday = _paymentsDue.where((p) {
+        if (p.status?.toLowerCase() != 'pending') return false;
+        final dueDate = DateTime.tryParse(p.dueDate);
+        if (dueDate == null) return false;
+        final dueDateOnly = DateTime(dueDate.year, dueDate.month, dueDate.day);
+        return !dueDateOnly.isBefore(today);
+      }).toList()..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+      if (pendingFromToday.isNotEmpty) {
+        targetPayment = pendingFromToday.first;
       }
     }
 
@@ -1005,7 +1015,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (targetPayment != null) {
       try {
         final dueDate = DateTime.parse(targetPayment.dueDate);
-        dueDateText = 'تستحق في ${dueDate.year}-${dueDate.month.toString().padLeft(2, '0')}-${dueDate.day.toString().padLeft(2, '0')}';
+        dueDateText =
+            'تستحق في ${dueDate.year}-${dueDate.month.toString().padLeft(2, '0')}-${dueDate.day.toString().padLeft(2, '0')}';
       } catch (_) {
         dueDateText = 'تستحق في ${targetPayment.dueDate}';
       }
